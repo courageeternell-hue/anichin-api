@@ -1,3 +1,9 @@
 __pycache__
 .venv
 *.pyc
+
+# Local secrets and generated files
+.sync_secret
+*.log
+*.backup
+*.before-*

@@ -20,4 +20,4 @@ jobs:
             "https://easygoing-passion-production-eaf254e6.up.railway.app/sync/anilist" \
             -H "Content-Type: application/json" \
             -H "X-Sync-Secret: ${SYNC_SECRET}" \
-            -d '{"pages":1,"per_page":25}'
+            -d '{"pages":5,"per_page":50}'

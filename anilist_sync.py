@@ -23,11 +23,8 @@ query ($page: Int, $perPage: Int, $country: CountryCode) {
     ) {
       id
       title {
-        romaji
         english
-        native
       }
-      synonyms
       description(asHtml: false)
       coverImage {
         extraLarge
@@ -60,23 +57,12 @@ def clean_description(value):
 def map_media(media, country):
     titles = media.get("title") or {}
 
-    name = (
-        titles.get("english")
-        or titles.get("romaji")
-        or titles.get("native")
-    )
+    # Gunakan judul resmi Inggris saja.
+    # Jangan fallback ke romaji atau native.
+    name = (titles.get("english") or "").strip()
 
     if not name:
         return None
-
-    alternative = (
-        titles.get("native")
-        or titles.get("romaji")
-        or None
-    )
-
-    if alternative == name:
-        alternative = None
 
     cover = media.get("coverImage") or {}
     airing = media.get("nextAiringEpisode") or {}
@@ -86,13 +72,14 @@ def map_media(media, country):
 
     if airing_at:
         next_airing = datetime.fromtimestamp(
-            airing_at, timezone.utc
+            airing_at,
+            timezone.utc
         ).isoformat()
 
     return {
         "anilist_id": media["id"],
         "name": name,
-        "alternative_name": alternative,
+        "alternative_name": None,
         "description": clean_description(
             media.get("description")
         ),
@@ -166,12 +153,12 @@ def save_title(record):
         },
         timeout=20,
     )
-    check.raise_for_status()
 
+    check.raise_for_status()
     exists = bool(check.json())
 
     if exists:
-        # Jangan mengubah status publikasi atau data admin.
+        # Status publikasi tetap dipertahankan.
         response = requests.patch(
             f"{SUPABASE_URL}/rest/v1/titles",
             headers=headers,
@@ -179,10 +166,10 @@ def save_title(record):
             json=record,
             timeout=20,
         )
+
         response.raise_for_status()
         return "updated"
 
-    # Judul baru langsung dipublikasikan agar tampil di katalog.
     new_record = {
         **record,
         "is_published": True,
@@ -197,8 +184,8 @@ def save_title(record):
         json=new_record,
         timeout=20,
     )
-    response.raise_for_status()
 
+    response.raise_for_status()
     return "inserted"
 
 
@@ -214,7 +201,9 @@ def sync_catalog(pages=1, per_page=25):
     for country in ("JP", "CN"):
         for page in range(1, pages + 1):
             media_list = fetch_anilist(
-                country, page, per_page
+                country,
+                page,
+                per_page
             )
 
             for media in media_list:
@@ -237,6 +226,7 @@ def sync_catalog(pages=1, per_page=25):
                         "Failed to sync AniList ID %s",
                         record["anilist_id"],
                     )
+
                     errors.append({
                         "anilist_id": record["anilist_id"],
                         "error": str(exc)[:300],
