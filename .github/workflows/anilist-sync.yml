@@ -1,0 +1,23 @@
+name: Daily AniList Sync
+
+on:
+  schedule:
+    - cron: "0 20 * * *"
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sync AniList metadata to Supabase
+        env:
+          SYNC_SECRET: ${{ secrets.SYNC_SECRET }}
+        run: |
+          curl --fail-with-body --silent --show-error \
+            --retry 2 \
+            --retry-delay 10 \
+            -X POST \
+            "https://easygoing-passion-production-eaf254e6.up.railway.app/sync/anilist" \
+            -H "Content-Type: application/json" \
+            -H "X-Sync-Secret: ${SYNC_SECRET}" \
+            -d '{"pages":1,"per_page":25}'
