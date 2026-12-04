@@ -1,10 +1,12 @@
 import os
 import logging
 import sys
+import hmac
 from typing import Text, Dict, Any, Tuple, Union
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 from api import Main
+from anilist_sync import sync_catalog
 
 # Configure logging
 logging.basicConfig(
@@ -219,6 +221,38 @@ def anime() -> Tuple[Dict[str, Any], int]:
     except Exception as err:
         logger.error(f"Error in anime: {err}")
         return jsonify(message=str(err)), 500
+
+
+
+@app.post("/sync/anilist")
+def sync_anilist():
+    """Protected AniList metadata synchronization endpoint."""
+    expected_secret = os.environ.get("SYNC_SECRET", "")
+    supplied_secret = request.headers.get("X-Sync-Secret", "")
+
+    if not expected_secret or not hmac.compare_digest(
+        supplied_secret, expected_secret
+    ):
+        return jsonify(message="Unauthorized"), 401
+
+    try:
+        payload = request.get_json(silent=True) or {}
+        pages = int(payload.get("pages", 1))
+        per_page = int(payload.get("per_page", 25))
+
+        if pages < 1 or per_page < 1:
+            return jsonify(message="pages dan per_page harus positif"), 400
+
+        result = sync_catalog(pages=pages, per_page=per_page)
+        status_code = 200 if result["success"] else 207
+
+        return jsonify(result), status_code
+
+    except (TypeError, ValueError):
+        return jsonify(message="pages dan per_page harus berupa angka"), 400
+    except Exception:
+        logger.exception("AniList synchronization failed")
+        return jsonify(message="AniList synchronization failed"), 500
 
 
 @app.errorhandler(404)
