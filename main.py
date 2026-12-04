@@ -1,3 +1,4 @@
+import os
 import logging
 import sys
 from typing import Text, Dict, Any, Tuple, Union
@@ -236,4 +237,4 @@ def internal_error(error) -> Tuple[Dict[str, str], int]:
 
 if __name__ == "__main__":
     logger.info("Starting Anichin API server")
-    app.run(debug=True, host="0.0.0.0", port=5000)
+    app.run(debug=False, host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
